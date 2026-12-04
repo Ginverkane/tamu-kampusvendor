@@ -1,0 +1,1095 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tamu @ Kampus Vendors</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;800&display=swap" rel="stylesheet">
+
+  <style>
+    /*
+     * Tamu @ Kampus Vendors
+     * A phone-first guide for a UMS student deciding whether to walk down tonight.
+     *
+     * Idea:    the painted stall board at a Sabah tamu — rows of striped awnings, each stall numbered.
+     * Colour:  campus blue band, sunny yellow awnings, white; chilli red marks the picked stall.
+     * Type:    Archivo 800 for display, Archivo for text.
+     * Layout:  phone first — title, facts, price glance, stall map, search, filter chips, cards,
+     *          menu as a bottom sheet. Wider screens spread the header and the card grid.
+     */
+
+    /* ---------- Design tokens ---------- */
+
+    :root {
+      color-scheme: light dark;
+      --bg:      light-dark(#ffffff, #0b1224);
+      --ink:     light-dark(#121a2e, #eef2fb);
+      --soft:    light-dark(#56627d, #a9b4cc);
+      --line:    light-dark(#dfe4ee, #26304a);
+      --card:    light-dark(#ffffff, #121b33);
+      --blue:    light-dark(#1446a0, #10306f);
+      --blue2:   light-dark(#0f377f, #0a2250);
+      --link:    light-dark(#1446a0, #8fb2ff);
+      --chip:    light-dark(#eef3fc, #1a2645);
+      --chip-on: light-dark(#1446a0, #2e5bc0);
+      --yel: #ffc629;
+      --red: #e0402b;
+    }
+    :root[data-theme="light"] { color-scheme: light; }
+    :root[data-theme="dark"]  { color-scheme: dark; }
+
+    /* ---------- Base ---------- */
+
+    * { box-sizing: border-box; min-width: 0; }
+
+    html { overflow-x: clip; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 16px/1.5 Archivo, system-ui, sans-serif;
+      overflow-x: clip;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    button { touch-action: manipulation; }
+
+    .band { padding: 24px 16px; }
+    .wrap { max-width: 1240px; margin: 0 auto; }
+    .nowrap { white-space: nowrap; }
+
+    /* ---------- Header ---------- */
+
+    .top { background: var(--blue); color: #fff; }
+
+    h1 {
+      margin: 0;
+      max-width: 15ch;
+      font-size: clamp(30px, 8vw, 52px);
+      font-weight: 800;
+      line-height: 1.05;
+      letter-spacing: -.02em;
+      text-wrap: balance;
+    }
+
+    .lede { margin: 10px 0 0; max-width: 44ch; font-size: 16px; color: #dbe6ff; }
+
+    .side { display: grid; gap: 18px; margin-top: 20px; }
+
+    .facts {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 4px 14px;
+      margin: 0;
+      font-size: 15px;
+    }
+    .facts dt { color: #b9ccf5; }
+    .facts dd { margin: 0; font-weight: 600; }
+
+    /* Price glance: cheapest item per category */
+    .glance { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .glance div {
+      display: flex;
+      flex-direction: column;
+      padding: 10px 8px;
+      border-radius: 10px;
+      background: var(--blue2);
+    }
+    .glance b { font-size: 20px; font-weight: 800; line-height: 1.1; color: var(--yel); white-space: nowrap; }
+    .glance span { font-size: 13px; color: #dbe6ff; }
+    .gnote { margin: 6px 0 0; font-size: 13px; color: #b9ccf5; }
+
+    /* ---------- Stall map ---------- */
+
+    .board { margin-top: 24px; padding: 14px 0; border-radius: 14px; background: var(--blue2); }
+    .lane + .lane { margin-top: 16px; }
+
+    .lh {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 0 14px 8px;
+    }
+    .lab { font-size: 15px; font-weight: 800; color: #fff; }
+    .lab small { margin-left: 6px; font-size: 13px; font-weight: 500; color: #b9ccf5; }
+
+    /* Row scroll buttons */
+    .nav { display: flex; gap: 6px; }
+    .nb {
+      appearance: none;
+      width: 44px;
+      height: 44px;
+      border: 1.5px solid #46659f;
+      border-radius: 22px;
+      background: transparent;
+      color: #fff;
+      font: inherit;
+      font-size: 20px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .nb:disabled { opacity: .35; cursor: default; }
+    .nb:not(:disabled):hover { background: #1d4a9c; }
+
+    .strip {
+      display: flex;
+      gap: 8px;
+      padding: 4px 14px 10px;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scroll-snap-type: x mandatory;
+      scroll-padding-inline: 14px;
+      scrollbar-width: thin;
+    }
+
+    /* A single stall: striped awning (.aw) on top of a body (.bd) */
+    .st {
+      appearance: none;
+      display: flex;
+      flex: 0 0 104px;
+      flex-direction: column;
+      min-height: 124px;
+      padding: 0;
+      border: 0;
+      border-radius: 8px;
+      background: none;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+      outline-offset: 3px;
+      scroll-snap-align: start;
+      transition: opacity .2s;
+    }
+    .st .aw {
+      position: relative;
+      height: 18px;
+      border-radius: 8px 8px 0 0;
+      background: repeating-linear-gradient(90deg, var(--yel) 0 10px, #fff8e1 10px 20px);
+    }
+    /* Scalloped awning edge */
+    .st .aw::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -6px;
+      height: 6px;
+      background: radial-gradient(circle at 5px 0, var(--yel) 5px, transparent 5.5px) 0 0 / 10px 6px repeat-x;
+    }
+    .st .bd {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      padding: 12px 6px 8px;
+      border-radius: 0 0 8px 8px;
+      background: #fff;
+      color: #121a2e;
+      text-align: center;
+    }
+    .st svg { flex: none; width: 34px; height: 34px; }
+    .st .no { font-size: 13px; font-weight: 800; color: #1446a0; }
+    .st .nm { font-size: 13px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+
+    /* Empty stall */
+    .st.open { flex-basis: 72px; cursor: default; }
+    .st.open .aw { background: repeating-linear-gradient(90deg, #3a5a9c 0 10px, #2b4884 10px 20px); }
+    .st.open .aw::after { background: radial-gradient(circle at 5px 0, #3a5a9c 5px, transparent 5.5px) 0 0 / 10px 6px repeat-x; }
+    .st.open .bd {
+      justify-content: center;
+      border: 1.5px dashed #46659f;
+      border-top: 0;
+      background: transparent;
+      color: #9fb3dd;
+    }
+    .st.open .no { color: #9fb3dd; }
+
+    /* Stall filtered out by search / category */
+    .st.dim { opacity: .28; }
+
+    /* Hovered or selected stall */
+    .st:not(.open):hover .bd,
+    .st.on .bd { background: #fff3c4; }
+    .st.on .aw { background: repeating-linear-gradient(90deg, var(--red) 0 10px, #fff 10px 20px); }
+    .st.on .aw::after { background: radial-gradient(circle at 5px 0, var(--red) 5px, transparent 5.5px) 0 0 / 10px 6px repeat-x; }
+
+    .st:focus-visible,
+    .nb:focus-visible { outline: 3px solid var(--yel); }
+
+    /* Map legend */
+    .key {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 18px;
+      padding: 4px 14px 0;
+      font-size: 13px;
+      color: #c8d6f5;
+    }
+    .key span { display: inline-flex; align-items: center; gap: 8px; }
+    .sw {
+      width: 22px;
+      height: 12px;
+      border-radius: 3px;
+      background: repeating-linear-gradient(90deg, var(--yel) 0 6px, #fff8e1 6px 12px);
+    }
+    .sw.o { background: repeating-linear-gradient(90deg, #3a5a9c 0 6px, #2b4884 6px 12px); }
+
+    /* ---------- Search and filters ---------- */
+
+    .tools { display: grid; gap: 12px; margin-bottom: 12px; }
+
+    h2 {
+      margin: 0 0 2px;
+      font-size: clamp(24px, 6vw, 32px);
+      font-weight: 800;
+      line-height: 1.1;
+      letter-spacing: -.02em;
+    }
+    .sub { margin: 0; font-size: 15px; color: var(--soft); }
+
+    #q {
+      width: 100%;
+      min-height: 48px;
+      padding: 0 14px;
+      border: 1.5px solid var(--line);
+      border-radius: 10px;
+      background: var(--card);
+      color: var(--ink);
+      font: inherit;
+      font-size: 16px;
+    }
+
+    .filters {
+      display: flex;
+      gap: 8px;
+      margin: 0 -16px 18px;
+      padding: 2px 16px 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .filters::-webkit-scrollbar { display: none; }
+
+    .f {
+      appearance: none;
+      flex: none;
+      min-height: 44px;
+      padding: 0 16px;
+      border: 1.5px solid var(--line);
+      border-radius: 22px;
+      background: var(--card);
+      color: var(--ink);
+      font: inherit;
+      font-size: 15px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .f:hover { border-color: var(--link); }
+    .f[aria-pressed="true"] { border-color: var(--chip-on); background: var(--chip-on); color: #fff; }
+    .f .count { opacity: .7; }
+
+    .f:focus-visible,
+    #q:focus-visible,
+    .card:focus-visible,
+    .x:focus-visible,
+    .go:focus-visible { outline: 3px solid var(--yel); outline-offset: 2px; }
+
+    /* ---------- Vendor cards ---------- */
+
+    .grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+
+    .card {
+      appearance: none;
+      display: grid;
+      grid-template-columns: 56px minmax(0, 1fr);
+      gap: 2px 14px;
+      align-content: start;
+      padding: 16px;
+      border: 1.5px solid var(--line);
+      border-radius: 14px;
+      background: var(--card);
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+      transition: border-color .2s;
+    }
+    .card:hover { border-color: var(--link); }
+    .card h3 { margin: 0; font-size: 18px; font-weight: 800; line-height: 1.2; }
+
+    .pic {
+      display: grid;
+      place-items: center;
+      grid-row: span 2;
+      width: 56px;
+      height: 56px;
+      border-radius: 12px;
+      background: var(--chip);
+    }
+    .pic svg { width: 42px; height: 42px; }
+
+    .meta { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 14px; color: var(--soft); }
+    .meta span { white-space: nowrap; }
+
+    .mini { grid-column: 1 / -1; margin: 10px 0 0; padding: 0; list-style: none; font-size: 15px; }
+    .mini li {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 6px 0;
+      border-top: 1px solid var(--line);
+    }
+    .mini li.hit { font-weight: 700; }
+
+    .p { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+
+    .more { grid-column: 1 / -1; margin-top: 8px; font-size: 15px; font-weight: 600; color: var(--link); }
+
+    .add {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 4px 7px;
+      border-radius: 6px;
+      background: light-dark(#fff1c2, #4a3a0a);
+      color: light-dark(#7a5300, #ffd56a);
+      font-size: 12.5px;
+      font-weight: 700;
+      line-height: 1;
+      white-space: nowrap;
+      vertical-align: 2px;
+    }
+
+    .empty { padding: 32px 0; text-align: center; color: var(--soft); }
+
+    /* ---------- Menu dialog (bottom sheet on phones) ---------- */
+
+    dialog {
+      width: 100%;
+      max-width: 100%;
+      max-height: 88svh;
+      margin: auto auto 0;
+      padding: 0;
+      border: 0;
+      border-radius: 18px 18px 0 0;
+      background: var(--card);
+      color: var(--ink);
+      box-shadow: 0 -10px 40px rgba(0, 0, 0, .3);
+      overflow: hidden;
+    }
+    dialog[open] { display: flex; flex-direction: column; }
+    dialog::backdrop { background: rgba(8, 14, 32, .6); }
+
+    .dtop {
+      flex: none;
+      display: grid;
+      grid-template-columns: 52px minmax(0, 1fr) 44px;
+      gap: 12px;
+      align-items: center;
+      padding: 16px;
+      background: var(--blue);
+      color: #fff;
+    }
+    .dtop .pic { grid-row: auto; width: 52px; height: 52px; background: #fff; }
+    .dtop .pic svg { width: 38px; height: 38px; }
+    .dtop h3 { margin: 0; font-size: 22px; font-weight: 800; line-height: 1.1; letter-spacing: -.01em; }
+    .dtop p { margin: 3px 0 0; font-size: 14px; color: #dbe6ff; }
+
+    .x {
+      appearance: none;
+      align-self: start;
+      width: 44px;
+      height: 44px;
+      border: 0;
+      border-radius: 22px;
+      background: rgba(255, 255, 255, .16);
+      color: #fff;
+      font: inherit;
+      font-size: 24px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .x:hover { background: rgba(255, 255, 255, .28); }
+
+    .dbody { padding: 16px 16px calc(18px + env(safe-area-inset-bottom, 0px)); overflow-y: auto; }
+    .dbody > p { margin: 0 0 12px; }
+
+    .menu { width: 100%; border-collapse: collapse; font-size: 16px; }
+    .menu th { padding: 12px 0 6px; font-size: 13px; font-weight: 600; text-align: left; color: var(--soft); }
+    .menu td { padding: 10px 0; border-top: 1px solid var(--line); vertical-align: top; }
+    .menu th:last-child,
+    .menu td:last-child { padding-left: 12px; text-align: right; }
+    .menu small { display: block; font-size: 14px; color: var(--soft); }
+
+    .dfoot { display: grid; gap: 10px; margin-top: 14px; font-size: 14px; color: var(--soft); }
+
+    .go {
+      appearance: none;
+      width: 100%;
+      min-height: 48px;
+      padding: 0 16px;
+      border: 1.5px solid var(--link);
+      border-radius: 24px;
+      background: none;
+      color: var(--link);
+      font: inherit;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* ---------- Footer ---------- */
+
+    footer { background: var(--blue); color: #dbe6ff; font-size: 14px; }
+    footer .wrap { display: grid; gap: 8px; }
+    footer p { margin: 0; max-width: 62ch; }
+
+    /* ---------- Tablet and up ---------- */
+
+    @media (min-width: 640px) {
+      .band { padding: clamp(28px, 4vw, 56px) max(5vw, 24px); }
+
+      .side { grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: 28px; }
+      .glance { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .glance b { font-size: 24px; }
+
+      .tools { grid-template-columns: minmax(0, 1fr) minmax(0, 320px); align-items: end; }
+      .filters { flex-wrap: wrap; margin: 0 0 22px; padding: 2px 0 6px; overflow: visible; }
+
+      .grid { grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; }
+      .card { grid-template-columns: 64px minmax(0, 1fr); padding: 18px; }
+      .pic { width: 64px; height: 64px; }
+      .pic svg { width: 46px; height: 46px; }
+
+      dialog {
+        width: min(560px, calc(100% - 48px));
+        max-height: calc(100svh - 48px);
+        margin: auto;
+        border-radius: 18px;
+      }
+      .dtop { grid-template-columns: 64px minmax(0, 1fr) 44px; padding: 20px; }
+      .dtop .pic { width: 64px; height: 64px; }
+      .dtop .pic svg { width: 46px; height: 46px; }
+      .dtop h3 { font-size: 26px; }
+      .dbody { padding: 18px 20px 22px; }
+      .dfoot { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+      .go { width: auto; }
+
+      footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 32px; }
+    }
+
+    /* ---------- Desktop ---------- */
+
+    @media (min-width: 1000px) {
+      .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 40px; }
+      .side { grid-template-columns: auto auto; margin-top: 0; }
+      .glance { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .st { flex: 1 0 96px; }
+      .st.open { flex: 1 0 72px; }
+    }
+
+    /* ---------- Motion ---------- */
+
+    @media (prefers-reduced-motion: no-preference) {
+      dialog[open] { animation: sheet-up .22s ease-out; }
+    }
+    @keyframes sheet-up {
+      from { transform: translateY(24px); opacity: 0; }
+      to   { transform: none; opacity: 1; }
+    }
+  </style>
+</head>
+
+<body>
+  <!-- Food icons, used with <svg><use href="#i-NAME"/></svg> -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-fish" viewBox="0 0 48 48"><ellipse cx="24" cy="40" rx="20" ry="3" fill="#000" opacity=".12"/><path d="M4 28c4-3 10-4 16-4h14c6 0 10 2 10 4s-4 5-10 5H20c-6 0-12-1-16-5z" fill="#fff" stroke="#cfd6e4" stroke-width="2"/><path d="M9 28c6-9 18-12 28-6l5-5v14l-5-5c-10 6-22 3-28 2z" fill="#8fb7d8"/><path d="M12 26c6-6 16-8 24-4" stroke="#d7ebf8" stroke-width="2" fill="none"/><circle cx="14" cy="26" r="1.6" fill="#121a2e"/><circle cx="26" cy="31" r="2" fill="#e0402b"/><circle cx="31" cy="32" r="1.5" fill="#3fae4a"/></symbol>
+      <symbol id="i-bowl" viewBox="0 0 48 48"><path d="M17 6c-2 3 2 5 0 8M24 5c-2 3 2 5 0 8M31 6c-2 3 2 5 0 8" fill="none" stroke="#9aa6bf" stroke-width="2" stroke-linecap="round"/><ellipse cx="24" cy="21" rx="19" ry="4" fill="#e9b44c"/><path d="M10 20c4-3 8 1 12-1s7 2 11-1 5 1 6 2" stroke="#c98a2b" stroke-width="2.2" fill="none"/><circle cx="31" cy="19" r="3.5" fill="#fff"/><circle cx="31" cy="19" r="1.6" fill="#ffc629"/><path d="M5 22h38c0 11-8 18-19 18S5 33 5 22z" fill="#e0402b"/><path d="M5 22h38c-.3 3-1 5-2 7H7c-1-2-1.7-4-2-7z" fill="#ff6a50"/><rect x="16" y="39" width="16" height="4" rx="2" fill="#b32e1e"/></symbol>
+      <symbol id="i-rice" viewBox="0 0 48 48"><ellipse cx="24" cy="40" rx="20" ry="3" fill="#000" opacity=".12"/><ellipse cx="24" cy="32" rx="21" ry="8" fill="#fff" stroke="#cfd6e4" stroke-width="2"/><path d="M8 30c2-10 10-15 16-15s14 5 16 15z" fill="#ffd34d"/><path d="M13 24c3-4 7-6 11-6" stroke="#fff3b0" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M26 30c2-5 9-6 13-2-3 3-9 4-13 2z" fill="#a8461f"/><circle cx="14" cy="31" r="2.5" fill="#e0402b"/></symbol>
+      <symbol id="i-fritter" viewBox="0 0 48 48"><ellipse cx="24" cy="41" rx="19" ry="3" fill="#000" opacity=".12"/><g transform="rotate(-18 24 24)"><rect x="5" y="14" width="36" height="13" rx="6.5" fill="#e09a3a"/><path d="M9 17h28" stroke="#ffcf7a" stroke-width="2.2" stroke-linecap="round"/></g><g transform="rotate(-18 24 34)"><rect x="9" y="27" width="32" height="11" rx="5.5" fill="#d38a2e"/></g><path d="M10 22l6 4 5-3 6 3 6-4 6 3" stroke="#ffe07a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
+      <symbol id="i-tako" viewBox="0 0 48 48"><path d="M4 30h40l-5 10H9z" fill="#c9965b"/><path d="M4 30h40l-1 2H5z" fill="#e2b57d"/><circle cx="14" cy="26" r="7" fill="#d8893e"/><circle cx="24" cy="24" r="7.5" fill="#e0953f"/><circle cx="34" cy="26" r="7" fill="#d8893e"/><path d="M8 25c3 2 6-2 9 0s5-2 8 0 5-2 8 0 6-1 8 0" stroke="#5b3216" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M10 21l2 1M22 18l1 2M33 21l2-1" stroke="#3fae4a" stroke-width="2" stroke-linecap="round"/></symbol>
+      <symbol id="i-coconut" viewBox="0 0 48 48"><ellipse cx="24" cy="42" rx="16" ry="3" fill="#000" opacity=".12"/><path d="M30 2l-4 14" stroke="#e0402b" stroke-width="3" stroke-linecap="round"/><path d="M8 24c0-8 7-14 16-14s16 6 16 14c0 10-7 17-16 17S8 34 8 24z" fill="#4f9a3a"/><path d="M12 22c1-6 6-10 12-10" stroke="#8fd16e" stroke-width="2.5" stroke-linecap="round" fill="none"/><ellipse cx="24" cy="15" rx="11" ry="4" fill="#f4f0e2"/><ellipse cx="24" cy="15" rx="11" ry="4" fill="none" stroke="#c7b98a" stroke-width="1.5"/><path d="M33 14l6-6" stroke="#ffc629" stroke-width="3" stroke-linecap="round"/></symbol>
+      <symbol id="i-cake" viewBox="0 0 48 48"><ellipse cx="24" cy="41" rx="19" ry="3" fill="#000" opacity=".12"/><path d="M6 24L38 12l4 4v24H6z" fill="#5a3320"/><path d="M6 24L38 12l4 4L10 28z" fill="#7a4a2e"/><path d="M6 24l4 4v12H6z" fill="#3f2316"/><g fill="#e8c38a"><rect x="14" y="30" width="5" height="3" rx="1"/><rect x="24" y="34" width="6" height="3" rx="1"/><rect x="33" y="29" width="5" height="3" rx="1"/><rect x="18" y="36" width="4" height="2.5" rx="1"/></g></symbol>
+      <symbol id="i-skewer" viewBox="0 0 48 48"><ellipse cx="24" cy="42" rx="18" ry="3" fill="#000" opacity=".12"/><path d="M6 42L42 6" stroke="#c9a46b" stroke-width="2.4" stroke-linecap="round"/><g fill="#b4572a"><rect x="12" y="26" width="10" height="9" rx="3" transform="rotate(-45 17 30)"/><rect x="19" y="19" width="10" height="9" rx="3" transform="rotate(-45 24 23)"/><rect x="26" y="12" width="10" height="9" rx="3" transform="rotate(-45 31 16)"/></g><g stroke="#e2864a" stroke-width="1.8" stroke-linecap="round"><path d="M14 30l4-4M21 23l4-4M28 16l4-4"/></g></symbol>
+      <symbol id="i-cup" viewBox="0 0 48 48"><path d="M28 2l-3 12" stroke="#e0402b" stroke-width="3" stroke-linecap="round"/><path d="M11 12h26l-3 31H14z" fill="#cfe3f7"/><path d="M12.5 22h23l-2 21h-19z" fill="#b5784a"/><path d="M12.5 22h23l-.5 5h-22z" fill="#f4e6d2"/><rect x="16" y="14" width="6" height="6" rx="1" fill="#fff" opacity=".9"/><rect x="24" y="15" width="6" height="6" rx="1" fill="#fff" opacity=".7"/><rect x="9" y="9" width="30" height="4" rx="2" fill="#1446a0"/></symbol>
+      <symbol id="i-boba" viewBox="0 0 48 48"><path d="M27 1l-2 13" stroke="#121a2e" stroke-width="4" stroke-linecap="round"/><path d="M11 12h26l-3 31H14z" fill="#e8d2b5"/><path d="M12 18h24l-.6 6H12.6z" fill="#8a4b2a" opacity=".6"/><g fill="#3a2214"><circle cx="17" cy="39" r="2.4"/><circle cx="22" cy="40" r="2.4"/><circle cx="27" cy="39" r="2.4"/><circle cx="31" cy="40" r="2.2"/><circle cx="19" cy="35" r="2.2"/><circle cx="25" cy="35" r="2.2"/><circle cx="30" cy="35" r="2"/></g><rect x="9" y="9" width="30" height="4" rx="2" fill="#e0402b"/></symbol>
+      <symbol id="i-cane" viewBox="0 0 48 48"><path d="M36 2v18" stroke="#6cbf4a" stroke-width="5" stroke-linecap="round"/><path d="M33.5 8h5M33.5 15h5" stroke="#3f8f2f" stroke-width="1.8"/><path d="M10 14h24l-3 29H13z" fill="#e3f0c8"/><path d="M11.2 22h21.6l-2.2 21H13.4z" fill="#b8d66a"/><rect x="15" y="25" width="6" height="6" rx="1" fill="#fff" opacity=".8"/><circle cx="26" cy="21" r="5" fill="#ffe36b"/><circle cx="26" cy="21" r="3" fill="#fff6c2"/></symbol>
+      <symbol id="i-pinjaram" viewBox="0 0 48 48"><ellipse cx="24" cy="41" rx="19" ry="3" fill="#000" opacity=".12"/><ellipse cx="24" cy="30" rx="20" ry="9" fill="#a5601f"/><ellipse cx="24" cy="28" rx="20" ry="9" fill="#c97a2c"/><ellipse cx="24" cy="26" rx="9" ry="4.5" fill="#e9a54a"/><path d="M8 26c2 3 6 5 10 6M40 26c-2 3-6 5-10 6" stroke="#8a4b17" stroke-width="2" fill="none" stroke-linecap="round"/><ellipse cx="22" cy="25" rx="4" ry="1.6" fill="#f6c77a"/></symbol>
+      <symbol id="i-crepe" viewBox="0 0 48 48"><ellipse cx="24" cy="41" rx="19" ry="3" fill="#000" opacity=".12"/><rect x="4" y="18" width="40" height="22" rx="6" fill="#fff" stroke="#cfd6e4" stroke-width="2"/><rect x="8" y="22" width="10" height="14" rx="3" fill="#7fbf4a"/><rect x="19" y="22" width="10" height="14" rx="3" fill="#8cca55"/><rect x="30" y="22" width="10" height="14" rx="3" fill="#7fbf4a"/><path d="M10 25h6M21 25h6M32 25h6" stroke="#b8e58a" stroke-width="2" stroke-linecap="round"/></symbol>
+      <symbol id="i-tofu" viewBox="0 0 48 48"><ellipse cx="24" cy="41" rx="19" ry="3" fill="#000" opacity=".12"/><path d="M6 26l18-9 18 9-18 9z" fill="#f2c46b"/><path d="M6 26v8l18 9v-8z" fill="#d79a3a"/><path d="M42 26v8l-18 9v-8z" fill="#e8ad4a"/><path d="M14 26l10 5 10-5" stroke="#b5571f" stroke-width="2" fill="none"/><path d="M18 22l6 3M24 19l6 3" stroke="#6cbf4a" stroke-width="2" stroke-linecap="round"/><path d="M12 25c3 0 4-2 7-1s5 2 8 0 6 0 9 1" stroke="#8a3b12" stroke-width="2" fill="none" stroke-linecap="round"/></symbol>
+    </defs>
+  </svg>
+
+  <!-- ===== Header: title, event facts, price glance, stall map ===== -->
+  <header class="top band">
+    <div class="wrap">
+      <div class="head">
+        <div>
+          <h1>What's at Tamu @ Kampus this Thursday</h1>
+          <p class="lede">14 stalls at the UMS night market. See who's there, what they sell and what it costs before you walk down.</p>
+        </div>
+
+        <div class="side">
+          <dl class="facts">
+            <dt>Date</dt>  <dd>Thu, 10 Dec 2026</dd>
+            <dt>Time</dt>  <dd class="nowrap">4:00 pm to 10:00 pm</dd>
+            <dt>Place</dt> <dd>Stadium UMS jogging track</dd>
+          </dl>
+          <div>
+            <div class="glance" id="glance"></div>
+            <p class="gnote">Cheapest main item in each category, not counting add-ons.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="board" aria-label="Stall map">
+        <div class="lane">
+          <div class="lh">
+            <div class="lab">Row A<small>A1 to A10</small></div>
+            <div class="nav">
+              <button class="nb" data-dir="-1" data-row="rowA" aria-label="Scroll row A left">&#8249;</button>
+              <button class="nb" data-dir="1" data-row="rowA" aria-label="Scroll row A right">&#8250;</button>
+            </div>
+          </div>
+          <div class="strip" id="rowA" tabindex="-1"></div>
+        </div>
+
+        <div class="lane">
+          <div class="lh">
+            <div class="lab">Row B<small>B1 to B10</small></div>
+            <div class="nav">
+              <button class="nb" data-dir="-1" data-row="rowB" aria-label="Scroll row B left">&#8249;</button>
+              <button class="nb" data-dir="1" data-row="rowB" aria-label="Scroll row B right">&#8250;</button>
+            </div>
+          </div>
+          <div class="strip" id="rowB" tabindex="-1"></div>
+        </div>
+
+        <div class="key">
+          <span><i class="sw"></i>Vendor, tap for the menu</span>
+          <span><i class="sw o"></i>Empty stall</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===== Main: search, category filters, vendor cards ===== -->
+  <main class="band">
+    <div class="wrap">
+      <div class="tools">
+        <div>
+          <h2>Vendors and menus</h2>
+          <p class="sub" id="shown">Showing all 14</p>
+        </div>
+        <input id="q" type="search" placeholder="Search food, drink or stall" aria-label="Search vendors and menu items">
+      </div>
+      <div class="filters" id="filters"></div>
+      <div class="grid" id="grid"></div>
+      <p class="empty" id="empty" hidden>Nothing matches that. Try another word or category.</p>
+    </div>
+  </main>
+
+  <!-- ===== Vendor menu dialog ===== -->
+  <dialog id="dlg" aria-labelledby="dname">
+    <div class="dtop">
+      <div class="pic" id="dpic"></div>
+      <div>
+        <h3 id="dname"></h3>
+        <p id="dmeta"></p>
+      </div>
+      <button class="x" id="dx" aria-label="Close menu">&times;</button>
+    </div>
+    <div class="dbody">
+      <p id="dabout"></p>
+      <table class="menu"><tbody id="dmenu"></tbody></table>
+      <div class="dfoot">
+        <span id="drange"></span>
+        <button class="go" id="dgo">Show on stall map</button>
+      </div>
+    </div>
+  </dialog>
+
+  <footer class="band">
+    <div class="wrap">
+      <p>Vendors, menus and prices on this page are sample data for a preview, not the real line-up.</p>
+      <p>Tamu @ Kampus, Stadium UMS jogging track, Kota Kinabalu.</p>
+    </div>
+  </footer>
+
+  <script>
+  (() => {
+    "use strict";
+
+    /* =========================================================
+     * Data
+     * ========================================================= */
+
+    // Menu item helpers. Add-ons are extras (sauce, rice, egg) and are
+    // left out of the "cheapest" and price-range calculations.
+    const item  = (name, note, price) => ({ name, note, price, addOn: false });
+    const addOn = (name, note, price) => ({ name, note, price, addOn: true });
+
+    const CATEGORIES = ["Meals", "Snacks", "Sweets", "Drinks"];
+    const STALLS_PER_ROW = 10;
+
+    const VENDORS = [
+      {
+        id: "hinava", name: "Hinava Bah!", stall: "A1", category: "Meals", icon: "fish",
+        about: "Kadazan-style raw fish cured in lime with bambangan, chilli and ginger. Made fresh every hour.",
+        menu: [
+          item("Hinava tenggiri (small tub)", "Lime-cured mackerel", 8),
+          item("Nasi + hinava set (1 plate)", "With sayur manis", 10),
+          addOn("Bambangan jeruk (1 small pack)", "Pickled wild mango", 3),
+          addOn("Sambal tuhau (1 small pack)", "Wild ginger relish", 4),
+        ],
+      },
+      {
+        id: "tuaran", name: "Wok Tuaran", stall: "A2", category: "Meals", icon: "bowl",
+        about: "Handmade Tuaran egg noodles fried hot in a big wok.",
+        menu: [
+          item("Mee Tuaran goreng (1 plate)", "", 8),
+          item("Mee Tuaran goreng + telur mata (1 plate)", "Fried egg on top", 9),
+          item("Mee Tuaran sup (1 bowl)", "Clear broth", 8),
+          item("Kuey teow goreng (1 plate)", "", 7),
+        ],
+      },
+      {
+        id: "pisang", name: "Pisang Cheese Corner", stall: "A3", category: "Snacks", icon: "fritter",
+        about: "Crispy banana fritters buried in grated cheese and sauce.",
+        menu: [
+          item("Pisang goreng cheese (5 pcs)", "", 5),
+          item("Pisang goreng cheese coklat (5 pcs)", "Cheese and chocolate sauce", 6),
+          item("Pisang goreng plain (5 pcs)", "", 3),
+          item("Keledek goreng (5 pcs)", "Sweet potato", 3),
+        ],
+      },
+      {
+        id: "tako", name: "Tako Teduh", stall: "A5", category: "Snacks", icon: "tako",
+        about: "Takoyaki cooked to order with crab stick or chicken filling.",
+        menu: [
+          item("Takoyaki (6 pcs)", "Crab stick or chicken", 6),
+          item("Takoyaki (10 pcs)", "Crab stick or chicken", 9),
+          item("Takoyaki cheese (6 pcs)", "Cheese filling", 7),
+          addOn("Extra mayo or bonito (1 serving)", "", 1),
+        ],
+      },
+      {
+        id: "kelapa", name: "Kelapa Muda Pantai", stall: "A6", category: "Drinks", icon: "coconut",
+        about: "Young coconuts cracked open at the stall.",
+        menu: [
+          item("Air kelapa muda (1 coconut)", "Drink straight from the shell", 5),
+          item("Air kelapa susu (large cup)", "With milk and ice", 6),
+          item("Coconut shake (large cup)", "With vanilla ice cream", 8),
+          item("Kelapa bakar (1 coconut)", "Grilled, served warm", 9),
+        ],
+      },
+      {
+        id: "batik", name: "Kek Batik Sudut", stall: "A7", category: "Sweets", icon: "cake",
+        about: "No-bake Marie biscuit chocolate cake, sliced from the tray.",
+        menu: [
+          item("Kek batik (1 slice)", "", 4),
+          item("Kek batik Milo (1 slice)", "", 5),
+          item("Kek batik cheese (1 slice)", "", 6),
+          item("Kek batik (small tub)", "About 6 slices", 15),
+          item("Brownie fudge (1 square)", "", 4),
+        ],
+      },
+      {
+        id: "sate", name: "Sate Bara Merah", stall: "A8", category: "Meals", icon: "skewer",
+        about: "Chicken and beef satay grilled over charcoal.",
+        menu: [
+          item("Sate ayam (10 sticks)", "With kuah kacang", 10),
+          item("Sate daging (10 sticks)", "With kuah kacang", 12),
+          item("Ayam percik (quarter chicken)", "", 9),
+          addOn("Nasi impit (1 portion)", "Pressed rice cubes", 2),
+        ],
+      },
+      {
+        id: "tarik", name: "Tarik Lab", stall: "A10", category: "Drinks", icon: "cup",
+        about: "Pulled tea and Sabah coffee, hot or iced.",
+        menu: [
+          item("Teh tarik (1 cup)", "Hot or iced", 3),
+          item("Kopi Tenom ais (1 cup)", "Sabah robusta", 4),
+          item("Teh C special (1 cup)", "Three-layer", 5),
+          item("Milo dinosaur (1 cup)", "", 5),
+        ],
+      },
+      {
+        id: "kuning", name: "Nasi Kuning Tepi Laut", stall: "B1", category: "Meals", icon: "rice",
+        about: "East-coast yellow rice wrapped with fish or chicken and sambal.",
+        menu: [
+          item("Nasi kuning ikan (1 pack)", "Fried tuna", 6),
+          item("Nasi kuning ayam (1 pack)", "Fried chicken", 7),
+          addOn("Telur masin (1 egg)", "Salted egg", 2),
+          addOn("Extra sambal (1 portion)", "", 1),
+        ],
+      },
+      {
+        id: "pinjaram", name: "Pinjaram Panas", stall: "B2", category: "Sweets", icon: "pinjaram",
+        about: "Sabah's saucer-shaped fritter, crisp edges and soft middle.",
+        menu: [
+          item("Pinjaram (3 pcs)", "", 3),
+          item("Pinjaram (8 pcs)", "", 7),
+          item("Kuih cincin (1 pack)", "", 4),
+          item("Lempeng pisang (2 pcs)", "Banana pancake", 3),
+        ],
+      },
+      {
+        id: "boba", name: "Boba Bayu", stall: "B5", category: "Drinks", icon: "boba",
+        about: "Bubble tea made with Sabah tea and local fruit.",
+        menu: [
+          item("Brown sugar boba milk (regular cup)", "", 8),
+          item("Sabah tea boba (regular cup)", "Lightly sweet", 7),
+          item("Lychee Yakult (regular cup)", "", 7),
+          item("Bambangan ice blended (regular cup)", "Wild mango", 9),
+        ],
+      },
+      {
+        id: "tauhu", name: "Tauhu Bakar Gerai 9", stall: "B7", category: "Snacks", icon: "tofu",
+        about: "Grilled tofu stuffed with cucumber, topped with sweet peanut chilli sauce.",
+        menu: [
+          item("Tauhu bakar (2 pcs)", "", 5),
+          item("Keropok lekor (6 pcs)", "", 5),
+          item("Cucur udang (4 pcs)", "", 4),
+          item("Sosej cheese (1 stick)", "", 3),
+        ],
+      },
+      {
+        id: "crepe", name: "Dapur Crepe Durian", stall: "B8", category: "Sweets", icon: "crepe",
+        about: "Pandan crepes folded around durian cream. Mango version for non-durian people.",
+        menu: [
+          item("Durian crepe (3 pcs)", "", 10),
+          item("Durian crepe (6 pcs)", "", 18),
+          item("Mango crepe (3 pcs)", "", 9),
+          item("Pancake durian (1 pc)", "", 12),
+        ],
+      },
+      {
+        id: "tebu", name: "Tebu Segar", stall: "B9", category: "Drinks", icon: "cane",
+        about: "Sugarcane pressed fresh at the stall.",
+        menu: [
+          item("Air tebu (medium cup)", "", 3),
+          item("Air tebu lemon (medium cup)", "", 4),
+          item("Air tebu asam boi (medium cup)", "Sour plum", 5),
+          item("Air jagung (medium cup)", "Sweet corn milk", 4),
+        ],
+      },
+    ];
+
+    /* =========================================================
+     * Helpers
+     * ========================================================= */
+
+    const $ = (id) => document.getElementById(id);
+
+    const HTML_ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+    const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (ch) => HTML_ESCAPES[ch]);
+
+    const formatPrice = (amount) => `RM${amount}`;
+    const iconSvg = (name) => `<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
+    const ADD_ON_TAG = '<span class="add">Add-on</span>';
+
+    const mainItems  = (vendor) => vendor.menu.filter((i) => !i.addOn);
+    const addOnItems = (vendor) => vendor.menu.filter((i) => i.addOn);
+    const lowestPrice  = (items) => Math.min(...items.map((i) => i.price));
+    const highestPrice = (items) => Math.max(...items.map((i) => i.price));
+
+    const scrollBehavior = () =>
+      matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+
+    const findVendor = (id) => VENDORS.find((v) => v.id === id);
+    const stallButton = (id) => document.querySelector(`.st[data-id="${id}"]`);
+
+    // Lower-cased text used for search, built once per vendor / item.
+    const itemSearchText = (i) => `${i.name} ${i.note}`.toLowerCase();
+    const vendorSearchText = new Map(
+      VENDORS.map((v) => [
+        v.id,
+        [v.name, v.stall, v.category, v.about, ...v.menu.map(itemSearchText)].join(" ").toLowerCase(),
+      ])
+    );
+
+    /* =========================================================
+     * State
+     * ========================================================= */
+
+    const state = {
+      category: "all", // "all" or one of CATEGORIES
+      query: "",       // trimmed, lower-cased search text
+      openVendor: null // vendor currently shown in the dialog
+    };
+
+    const matchesFilters = (vendor) =>
+      (state.category === "all" || vendor.category === state.category) &&
+      (!state.query || vendorSearchText.get(vendor.id).includes(state.query));
+
+    const matchingItems = (vendor) =>
+      state.query ? vendor.menu.filter((i) => itemSearchText(i).includes(state.query)) : [];
+
+    /* =========================================================
+     * Price glance (header)
+     * ========================================================= */
+
+    $("glance").innerHTML = CATEGORIES.map((category) => {
+      const cheapest = Math.min(
+        ...VENDORS.filter((v) => v.category === category).map((v) => lowestPrice(mainItems(v)))
+      );
+      return `<div><b>from ${formatPrice(cheapest)}</b><span>${category}</span></div>`;
+    }).join("");
+
+    /* =========================================================
+     * Stall map
+     * ========================================================= */
+
+    const strips = { rowA: $("rowA"), rowB: $("rowB") };
+    const navButtons = document.querySelectorAll(".nb");
+
+    function stallHtml(stallNo) {
+      const vendor = VENDORS.find((v) => v.stall === stallNo);
+
+      if (!vendor) {
+        return `<div class="st open" role="img" aria-label="Stall ${stallNo}, empty">
+          <span class="aw"></span>
+          <span class="bd"><span class="no">${stallNo}</span><span class="nm">Empty</span></span>
+        </div>`;
+      }
+
+      const name = escapeHtml(vendor.name);
+      return `<button class="st" data-id="${vendor.id}" aria-label="Stall ${stallNo}, ${name}, ${vendor.category}">
+        <span class="aw"></span>
+        <span class="bd">${iconSvg(vendor.icon)}<span class="no">${stallNo}</span><span class="nm">${name}</span></span>
+      </button>`;
+    }
+
+    function rowHtml(rowLetter) {
+      let html = "";
+      for (let i = 1; i <= STALLS_PER_ROW; i++) html += stallHtml(rowLetter + i);
+      return html;
+    }
+
+    strips.rowA.innerHTML = rowHtml("A");
+    strips.rowB.innerHTML = rowHtml("B");
+
+    // Disable a row's left/right button when the row can't scroll that way.
+    function updateNavButtons() {
+      const EDGE = 2; // px of slack for sub-pixel scroll positions
+      for (const button of navButtons) {
+        const strip = strips[button.dataset.row];
+        const maxScroll = strip.scrollWidth - strip.clientWidth;
+        const atEdge = button.dataset.dir === "-1"
+          ? strip.scrollLeft <= EDGE
+          : strip.scrollLeft >= maxScroll - EDGE;
+        button.disabled = maxScroll <= EDGE || atEdge;
+      }
+    }
+
+    for (const button of navButtons) {
+      button.addEventListener("click", () => {
+        const strip = strips[button.dataset.row];
+        strip.scrollBy({
+          left: Number(button.dataset.dir) * strip.clientWidth * 0.8,
+          behavior: scrollBehavior(),
+        });
+      });
+    }
+
+    // Left/right arrow keys move focus between vendor stalls in a row.
+    function onStripKeydown(strip, event) {
+      if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+
+      const stalls = [...strip.querySelectorAll(".st[data-id]")];
+      const index = stalls.indexOf(document.activeElement);
+      if (index < 0) return;
+
+      event.preventDefault();
+      const step = event.key === "ArrowRight" ? 1 : -1;
+      const next = stalls[Math.max(0, Math.min(stalls.length - 1, index + step))];
+      next.focus({ preventScroll: true });
+      next.scrollIntoView({ behavior: scrollBehavior(), block: "nearest", inline: "nearest" });
+    }
+
+    const resizeObserver = new ResizeObserver(updateNavButtons);
+    for (const strip of Object.values(strips)) {
+      strip.addEventListener("scroll", updateNavButtons, { passive: true });
+      strip.addEventListener("keydown", (event) => onStripKeydown(strip, event));
+      resizeObserver.observe(strip);
+    }
+    updateNavButtons();
+
+    // Highlight one stall on the map (or clear the highlight with null).
+    function highlightStall(id) {
+      for (const el of document.querySelectorAll(".st.on")) el.classList.remove("on");
+      if (id) stallButton(id)?.classList.add("on");
+    }
+
+    /* =========================================================
+     * Category filter chips
+     * ========================================================= */
+
+    const filterBar = $("filters");
+    const filterOptions = [
+      { key: "all", label: "All", count: VENDORS.length },
+      ...CATEGORIES.map((c) => ({
+        key: c,
+        label: c,
+        count: VENDORS.filter((v) => v.category === c).length,
+      })),
+    ];
+
+    filterBar.innerHTML = filterOptions
+      .map(({ key, label, count }) =>
+        `<button class="f" data-f="${key}" aria-pressed="${key === "all"}">${label} <span class="count">${count}</span></button>`)
+      .join("");
+
+    filterBar.addEventListener("click", (event) => {
+      const chip = event.target.closest(".f");
+      if (!chip) return;
+      state.category = chip.dataset.f;
+      for (const el of filterBar.children) el.setAttribute("aria-pressed", el === chip);
+      render();
+    });
+
+    $("q").addEventListener("input", (event) => {
+      state.query = event.target.value.trim().toLowerCase();
+      render();
+    });
+
+    /* =========================================================
+     * Vendor cards
+     * ========================================================= */
+
+    const grid = $("grid");
+    const shownLabel = $("shown");
+    const emptyMessage = $("empty");
+    const MAX_PREVIEW_ITEMS = 3;
+
+    function cardHtml(vendor) {
+      // While searching, preview the matching items; otherwise the first main items.
+      const hits = matchingItems(vendor);
+      const preview = (hits.length ? hits : mainItems(vendor)).slice(0, MAX_PREVIEW_ITEMS);
+      const hiddenCount = vendor.menu.length - preview.length;
+      const mains = mainItems(vendor);
+      const name = escapeHtml(vendor.name);
+
+      const previewRows = preview.map((i) => `
+          <li class="${hits.includes(i) ? "hit" : ""}">
+            <span>${escapeHtml(i.name)}${i.addOn ? ADD_ON_TAG : ""}</span>
+            <span class="p">${formatPrice(i.price)}</span>
+          </li>`).join("");
+
+      return `<button class="card" data-id="${vendor.id}" aria-label="${name}, open full menu">
+        <div class="pic">${iconSvg(vendor.icon)}</div>
+        <h3>${name}</h3>
+        <div class="meta">
+          <span>Stall ${vendor.stall}</span>
+          <span>${vendor.category}</span>
+          <span>${formatPrice(lowestPrice(mains))} to ${formatPrice(highestPrice(mains))}</span>
+        </div>
+        <ul class="mini">${previewRows}</ul>
+        <span class="more">${hiddenCount > 0 ? `See all ${vendor.menu.length} items` : "Open menu"}</span>
+      </button>`;
+    }
+
+    function render() {
+      const visible = VENDORS.filter(matchesFilters);
+
+      grid.innerHTML = visible.map(cardHtml).join("");
+      emptyMessage.hidden = visible.length > 0;
+      shownLabel.textContent = visible.length === VENDORS.length
+        ? `Showing all ${VENDORS.length}`
+        : `Showing ${visible.length} of ${VENDORS.length}`;
+
+      // Fade out stalls on the map that don't match.
+      const visibleIds = new Set(visible.map((v) => v.id));
+      for (const stall of document.querySelectorAll(".st[data-id]")) {
+        stall.classList.toggle("dim", !visibleIds.has(stall.dataset.id));
+      }
+    }
+
+    render();
+
+    /* =========================================================
+     * Menu dialog
+     * ========================================================= */
+
+    const dialog = $("dlg");
+
+    const menuRowHtml = (i) => `
+      <tr>
+        <td>${escapeHtml(i.name)}${i.addOn ? ADD_ON_TAG : ""}${i.note ? `<small>${escapeHtml(i.note)}</small>` : ""}</td>
+        <td class="p">${formatPrice(i.price)}</td>
+      </tr>`;
+
+    function openVendor(id) {
+      const vendor = findVendor(id);
+      if (!vendor) return;
+      state.openVendor = vendor;
+
+      const mains = mainItems(vendor);
+      const extras = addOnItems(vendor);
+
+      $("dpic").innerHTML = iconSvg(vendor.icon);
+      $("dname").textContent = vendor.name;
+      $("dmeta").textContent = `Stall ${vendor.stall}, ${vendor.category}`;
+      $("dabout").textContent = vendor.about;
+
+      $("dmenu").innerHTML =
+        `<tr><th>Menu</th><th>Price</th></tr>` +
+        mains.map(menuRowHtml).join("") +
+        (extras.length ? `<tr><th>Add-ons</th><th></th></tr>` + extras.map(menuRowHtml).join("") : "");
+
+      $("drange").textContent =
+        `Mains ${formatPrice(lowestPrice(mains))} to ${formatPrice(highestPrice(mains))}` +
+        (extras.length ? `, add-ons from ${formatPrice(lowestPrice(extras))}` : "");
+
+      highlightStall(id);
+
+      try {
+        dialog.showModal();
+      } catch {
+        dialog.setAttribute("open", ""); // fallback for browsers without showModal
+      }
+    }
+
+    function closeDialog() {
+      if (dialog.open) dialog.close();
+    }
+
+    function showOpenVendorOnMap() {
+      const id = state.openVendor?.id;
+      closeDialog();
+      highlightStall(id);
+
+      const stall = id && stallButton(id);
+      if (stall) {
+        stall.scrollIntoView({ behavior: scrollBehavior(), block: "center", inline: "center" });
+        stall.focus({ preventScroll: true });
+      }
+    }
+
+    grid.addEventListener("click", (event) => {
+      const card = event.target.closest(".card");
+      if (card) openVendor(card.dataset.id);
+    });
+
+    document.querySelector(".board").addEventListener("click", (event) => {
+      const stall = event.target.closest(".st[data-id]");
+      if (stall) openVendor(stall.dataset.id);
+    });
+
+    $("dx").addEventListener("click", closeDialog);
+    $("dgo").addEventListener("click", showOpenVendorOnMap);
+
+    // Clicking the backdrop (outside the sheet) closes the dialog.
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) closeDialog();
+    });
+  })();
+  </script>
+</body>
+</html>
